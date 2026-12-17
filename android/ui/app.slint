@@ -180,6 +180,8 @@ export component App inherits EdgeSwipeGuard {
     default-font-family: "YS Text";
 
     in property <Icons> icons;
+    in property <image> custom-background;
+    in property <bool> custom-background-on;
     in property <bool> logged-in;
 
     property <bool> rail: root.width >= 600px && root.height >= 300px;
@@ -217,6 +219,12 @@ export component App inherits EdgeSwipeGuard {
     // Колесо крутится по кругу: лента на сотни оборотов, начало в её середине.
     out property <int> wheel-laps: 400;
     out property <length> wheel-home: -(root.wheel-laps / 2 * root.wheel.length + 1) * root.wheel-spacing;
+
+    if root.logged-in && root.custom-background-on: Rectangle {
+        width: root.width; height: root.height;
+        Image { width: parent.width; height: parent.height; source: root.custom-background; image-fit: cover; }
+        Rectangle { background: #00000088; }
+    }
 
     if !root.logged-in: LoginScreen {
         width: root.width;
@@ -633,6 +641,7 @@ export component App inherits EdgeSwipeGuard {
     }
 
     if root.logged-in && Pages.shown: PageView {
+        custom-background-on: root.custom-background-on;
         x: Pages.viewer-open ? 0px : root.rail-width;
         width: root.width - self.x;
         height: root.height;

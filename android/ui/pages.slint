@@ -1665,9 +1665,10 @@ export component MiniPlayer inherits Rectangle {
 }
 
 export component PageView inherits Rectangle {
+    in property <bool> custom-background-on;
     in property <Icons> icons;
     in property <length> bottom: 160px;
-    background: T.bg;
+    background: root.custom-background-on ? transparent : T.bg;
     property <PPage> page: Pages.page;
     property <length> bar-y: 44px;
     property <length> bar-h: 56px;

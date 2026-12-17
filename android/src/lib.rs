@@ -1,5 +1,6 @@
 //! Яндекс Музыка Снегирь для Android: окно, системные вызовы и фон «Моей волны» поверх `yamusic-core`.
 
+mod background;
 mod blob;
 mod covers;
 mod download;
@@ -90,6 +91,8 @@ fn android_main(app: slint::android::AndroidApp) {
 /// а освобождённое аллокатор сразу отдаёт системе.
 fn on_lifecycle(event: &slint::android::android_activity::PollEvent<'_>) {
     use slint::android::android_activity::{MainEvent, PollEvent};
+    if let PollEvent::Main(MainEvent::Resume) = event { background::set_active(true); }
+    if let PollEvent::Main(MainEvent::Stop | MainEvent::Pause) = event { background::set_active(false); }
     if let PollEvent::Main(MainEvent::Stop | MainEvent::LowMemory) = event {
         IMAGES.with(|i| i.clear());
         // M_PURGE_ALL у scudo, Android 12+. На старых версиях вызов просто ничего не делает.
@@ -104,6 +107,7 @@ fn on_lifecycle(event: &slint::android::android_activity::PollEvent<'_>) {
 fn run() -> Result<(), slint::PlatformError> {
     let ui = App::new()?;
     let _ = UI.set(ui.as_weak());
+    background::bind(&ui);
     if let Some(top) = sys::status_bar_height() {
         ui.global::<T>().set_top(top);
     }
