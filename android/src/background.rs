@@ -41,11 +41,11 @@ pub fn bind(ui: &App) {
             let frame = call("frame", "(Landroid/app/Activity;J)[B", Some(start.elapsed().as_millis() as i64)).flatten()
                 .and_then(|bytes| image::load_from_memory(&bytes).ok()).map(|im| {
                     let im = im.into_rgba8();
-                    Image::from_rgba8(SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(im.as_raw(), im.width(), im.height()))
+                    SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(im.as_raw(), im.width(), im.height())
                 });
             if weak.upgrade_in_event_loop(move |ui| {
                 PENDING.store(false, Ordering::Relaxed);
-                if let Some(frame) = frame { ui.set_custom_background(frame); ui.set_custom_background_on(true); }
+                if let Some(frame) = frame { ui.set_custom_background(Image::from_rgba8(frame)); ui.set_custom_background_on(true); }
                 else { ui.set_custom_background_on(false); }
             }).is_err() { break; }
         }

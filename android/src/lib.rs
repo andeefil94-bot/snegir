@@ -91,7 +91,7 @@ fn android_main(app: slint::android::AndroidApp) {
 /// а освобождённое аллокатор сразу отдаёт системе.
 fn on_lifecycle(event: &slint::android::android_activity::PollEvent<'_>) {
     use slint::android::android_activity::{MainEvent, PollEvent};
-    if let PollEvent::Main(MainEvent::Resume) = event { background::set_active(true); }
+    if let PollEvent::Main(MainEvent::Resume { .. }) = event { background::set_active(true); }
     if let PollEvent::Main(MainEvent::Stop | MainEvent::Pause) = event { background::set_active(false); }
     if let PollEvent::Main(MainEvent::Stop | MainEvent::LowMemory) = event {
         IMAGES.with(|i| i.clear());
