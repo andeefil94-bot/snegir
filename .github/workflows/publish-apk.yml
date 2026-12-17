@@ -1,0 +1,17 @@
+name: Опубликовать готовый APK
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Загрузить проверенный APK в релиз
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 50125549777 --repo "$GITHUB_REPOSITORY" --name snegir-android-arm64 --dir /tmp/apk
+          mv /tmp/apk/yamusic-rs-arm64-v8a.apk /tmp/apk/Snegir-Android-arm64.apk
+          gh release upload v1.2.1-snegir /tmp/apk/Snegir-Android-arm64.apk --repo "$GITHUB_REPOSITORY" --clobber
