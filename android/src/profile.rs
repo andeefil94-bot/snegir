@@ -53,6 +53,9 @@ pub fn bind(ui: &App, player: &Player) {
     });
     apply_theme(ui);
     p.set_kids(!c.allow_explicit);
+    p.set_prefer_explicit(c.prefer_explicit);
+    yamusic_core::player::PREFER_EXPLICIT.store(c.prefer_explicit, Relaxed);
+    yamusic_core::player::ZVUCH_SINGLE.store(c.zvuch_single, Relaxed);
     p.set_to_end(c.add_to_end);
     p.set_wave_motion(c.wave_motion);
     p.set_crossfade(c.crossfade_secs > 0);
@@ -86,6 +89,8 @@ pub fn bind(ui: &App, player: &Player) {
             pl.send(Cmd::AllowExplicit(allow));
         }
         c.allow_explicit = allow;
+        c.prefer_explicit = p.get_prefer_explicit();
+        yamusic_core::player::PREFER_EXPLICIT.store(c.prefer_explicit, Relaxed);
         c.add_to_end = p.get_to_end();
         c.wave_motion = p.get_wave_motion();
         let crossfade = if p.get_crossfade() { c.crossfade_len() } else { 0 };

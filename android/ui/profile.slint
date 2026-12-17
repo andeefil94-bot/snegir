@@ -16,6 +16,7 @@ export global Prof {
     // 0 системная, 1 светлая, 2 тёмная.
     in-out property <int> theme;
     in-out property <bool> kids;
+    in-out property <bool> prefer-explicit;
     in-out property <bool> less-ai;
     in-out property <bool> to-end;
     in-out property <bool> wave-motion;
@@ -489,6 +490,15 @@ component SettingsPage inherits Screen {
                 Prof.less-ai = !Prof.less-ai;
                 Prof.less-ai-changed();
             }
+        }
+        Section { text: "Контент"; }
+        SetRow {
+            icons: root.icons;
+            title: "Музыка без цензуры";
+            text: "Искать доступные оригинальные версии. Результат зависит от источника";
+            kind: 1;
+            on: Prof.prefer-explicit;
+            clicked => { Prof.prefer-explicit = !Prof.prefer-explicit; Prof.changed(); }
         }
         Section { text: "Детский контент"; }
         SetRow {
