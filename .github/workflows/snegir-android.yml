@@ -1,0 +1,33 @@
+name: Android Снегирь
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+      - name: Установка NDK
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'ndk;30.0.16248370' > /dev/null || test -d "$ANDROID_HOME/ndk/30.0.16248370"
+      - name: Сборка APK
+        env:
+          ANDROID_KEYSTORE: ${{ secrets.SNEGIR_ANDROID_KEYSTORE }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.SNEGIR_ANDROID_PASSWORD }}
+          ANDROID_KEY_ALIAS: snegir
+        run: |
+          test -n "$ANDROID_KEYSTORE" || exit 1
+          tools/apk.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: snegir-android-arm64
+          path: target/apk/yamusic-rs-arm64-v8a.apk
+          retention-days: 7

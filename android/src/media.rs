@@ -10,7 +10,7 @@ use std::sync::mpsc::{channel, Sender};
 use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
-const CLASS_NAME: &str = "io.github.spolzermod.yamusicrs.MediaService";
+const CLASS_NAME: &str = "io.github.andeefil94.snegir.MediaService";
 
 static PLAYER: OnceLock<Player> = OnceLock::new();
 static WAKE: OnceLock<Sender<()>> = OnceLock::new();

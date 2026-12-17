@@ -1,4 +1,4 @@
-package io.github.spolzermod.yamusicrs;
+package io.github.andeefil94.snegir;
 
 import android.app.Activity;
 import android.os.Build;

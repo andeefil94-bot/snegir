@@ -198,7 +198,7 @@ pub fn night_mode() -> bool {
 pub fn set_light_bars(light: bool) {
     with_env(|env, activity| {
         let loader = env.call_method(activity, "getClassLoader", "()Ljava/lang/ClassLoader;", &[])?.l()?;
-        let name = env.new_string("io.github.spolzermod.yamusicrs.SystemBars")?;
+        let name = env.new_string("io.github.andeefil94.snegir.SystemBars")?;
         let class = env.call_method(&loader, "loadClass", "(Ljava/lang/String;)Ljava/lang/Class;", &[JValue::Object(&name)])?.l()?;
         env.call_static_method(JClass::from(class), "setLight", "(Landroid/app/Activity;Z)V", &[JValue::Object(activity), JValue::Bool(light.into())])?;
         Ok(())
