@@ -204,6 +204,11 @@ impl Ctx {
             self.player.send(Cmd::AllowExplicit(allow));
             let mut st = self.st.borrow_mut();
             st.cfg.allow_explicit = allow;
+            if !allow {
+                st.cfg.prefer_explicit = false;
+                app.set_prefer_explicit(false);
+                yamusic_core::player::PREFER_EXPLICIT.store(false, Ordering::Relaxed);
+            }
             st.cfg.save();
             return;
         }
@@ -220,6 +225,90 @@ impl Ctx {
         let ui = self.ui();
         let app = ui.global::<App>();
         match id {
+            "background-select" => {
+                if let Some(path) = sys::pick_background(ui.window(), "Выбрать фон") {
+                    super::background::set(&ui, &path);
+                }
+            }
+            "background-clear" => {
+                super::background::clear(&ui);
+                let mut st = self.st.borrow_mut();
+                st.cfg.wave_background.clear();
+                st.cfg.save();
+            }
+            "reset-client" => {
+                self.setting("background-clear");
+                if app.get_prefer_explicit() { self.setting("prefer-explicit"); }
+                if !app.get_zvuch_single() { self.setting("zvuch-single"); }
+                if !app.get_allow_explicit() { self.account_action("explicit"); }
+                if !app.get_show_explicit() { self.setting("show-explicit"); }
+                if app.get_normalize_volume() { self.setting("normalize-volume"); }
+                if !app.get_restore_track() { self.setting("restore-track"); }
+                if !app.get_wave_motion() { self.setting("wave-motion"); }
+                if !app.get_motion() { self.setting("mode:smooth"); }
+                if app.get_crossfade() { self.setting("crossfade"); }
+                self.account_action("theme:system");
+                app.set_client_accent(0);
+                ui.global::<Theme>().set_accent(0);
+                app.set_blur_strength(2);
+                let defaults = Config::default();
+                app.set_crossfade_secs(defaults.crossfade_len() as i32);
+                {
+                    let mut st = self.st.borrow_mut();
+                    st.cfg.accent = 0;
+                    st.cfg.blur_strength = 2;
+                    st.cfg.quality = defaults.quality;
+                    st.cfg.crossfade_len = defaults.crossfade_len;
+                }
+                self.apply_eq();
+                self.toast("Настройки клиента сброшены");
+            }
+            "normalize-volume" => {
+                let on = !app.get_normalize_volume();
+                app.set_normalize_volume(on);
+                yamusic_core::audio::normalize::ENABLED.store(on, Ordering::Relaxed);
+                let mut st = self.st.borrow_mut();
+                st.cfg.normalize_volume = on;
+                st.cfg.save();
+            }
+            "show-explicit" => {
+                let on = !app.get_show_explicit();
+                app.set_show_explicit(on);
+                let mut st = self.st.borrow_mut();
+                st.cfg.show_explicit = on;
+                st.cfg.save();
+            }
+            "zvuch-single" => {
+                let on = !app.get_zvuch_single();
+                app.set_zvuch_single(on);
+                yamusic_core::player::ZVUCH_SINGLE.store(on, Ordering::Relaxed);
+                let mut st = self.st.borrow_mut();
+                st.cfg.zvuch_single = on;
+                st.cfg.save();
+            }
+            "accent-next" => {
+                let next = (app.get_client_accent() + 1) % 4;
+                app.set_client_accent(next);
+                ui.global::<Theme>().set_accent(next);
+                let mut st = self.st.borrow_mut();
+                st.cfg.accent = next as u8;
+                st.cfg.save();
+            }
+            "blur-next" => {
+                let next = (app.get_blur_strength() + 1) % 4;
+                app.set_blur_strength(next);
+                let mut st = self.st.borrow_mut();
+                st.cfg.blur_strength = next as u8;
+                st.cfg.save();
+            }
+            "restore-track" => {
+                let on = !app.get_restore_track();
+                app.set_restore_track(on);
+                yamusic_core::player::RESTORE_TRACK.store(on, Ordering::Relaxed);
+                let mut st = self.st.borrow_mut();
+                st.cfg.restore_track = on;
+                st.cfg.save();
+            }
             "clear" => {
                 self.images.clear();
                 sys::release_memory();
@@ -294,6 +383,19 @@ impl Ctx {
                 app.set_wave_motion(on);
                 let mut st = self.st.borrow_mut();
                 st.cfg.wave_motion = on;
+                st.cfg.save();
+            }
+            "prefer-explicit" => {
+                let on = !app.get_prefer_explicit();
+                app.set_prefer_explicit(on);
+                yamusic_core::player::PREFER_EXPLICIT.store(on, Ordering::Relaxed);
+                if on && !app.get_allow_explicit() {
+                    app.set_allow_explicit(true);
+                    self.player.send(Cmd::AllowExplicit(true));
+                }
+                let mut st = self.st.borrow_mut();
+                st.cfg.prefer_explicit = on;
+                if on { st.cfg.allow_explicit = true; }
                 st.cfg.save();
             }
             "nav-trends" | "nav-concerts" | "nav-nonmusic" => {

@@ -3,6 +3,7 @@
 slint::include_modules!();
 
 mod album_about;
+mod background;
 mod classic;
 mod covers;
 mod fullscreen;
@@ -183,6 +184,8 @@ pub fn run(start_hidden: bool) -> Result<(), slint::PlatformError> {
     start_updates(&ui);
 
     yamusic_core::api::ALLOW_EXPLICIT.store(cfg.allow_explicit, Ordering::Relaxed);
+    yamusic_core::player::PREFER_EXPLICIT.store(cfg.prefer_explicit, Ordering::Relaxed);
+    yamusic_core::player::ZVUCH_SINGLE.store(cfg.zvuch_single, Ordering::Relaxed);
     let player = Player::spawn(notifier());
     player.send(Cmd::Volume(cfg.volume));
     if cfg.log_volume {
@@ -219,6 +222,16 @@ pub fn run(start_hidden: bool) -> Result<(), slint::PlatformError> {
     app.set_update_install_supported(cfg!(windows));
     app.set_update_notify_only(cfg.update_notify_only);
     app.set_allow_explicit(cfg.allow_explicit);
+    app.set_prefer_explicit(cfg.prefer_explicit);
+    app.set_zvuch_single(cfg.zvuch_single);
+    app.set_show_explicit(cfg.show_explicit);
+    app.set_client_accent(cfg.accent.min(3) as i32);
+    app.set_blur_strength(cfg.blur_strength.min(3) as i32);
+    app.set_restore_track(cfg.restore_track);
+    app.set_normalize_volume(cfg.normalize_volume);
+    ui.global::<Theme>().set_accent(cfg.accent.min(3) as i32);
+    yamusic_core::player::RESTORE_TRACK.store(cfg.restore_track, Ordering::Relaxed);
+    yamusic_core::audio::normalize::ENABLED.store(cfg.normalize_volume, Ordering::Relaxed);
     app.set_linux(cfg!(target_os = "linux"));
     app.set_translations(crate::i18n::available());
     app.set_download_dir(music_dir(&cfg).display().to_string().into());
@@ -255,6 +268,7 @@ pub fn run(start_hidden: bool) -> Result<(), slint::PlatformError> {
         st: RefCell::new(State::new(cfg, dark)),
     });
     CTX.with(|c| *c.borrow_mut() = Some(ctx.clone()));
+    background::restore(&ui, &ctx.st.borrow().cfg.wave_background);
     if ctx.st.borrow().cfg.token.is_none() {
         ctx.login_start();
     } else {
@@ -286,5 +300,6 @@ pub fn run(start_hidden: bool) -> Result<(), slint::PlatformError> {
     sys::cleanup();
     // Фоновые потоки (аудио, сеть, обложки) не ждём: иначе процесс может остаться
     // без окна и держать мьютекс, и следующий запуск молча закроется.
+    background::stop();
     std::process::exit(0)
 }

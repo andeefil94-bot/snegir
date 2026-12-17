@@ -471,7 +471,7 @@ impl Ctx {
         let app = ui.global::<App>();
         let w = ui.window();
         let on = app.get_wave_motion() && !app.get_classic() && !self.lite.get() && !self.st.borrow().wave.vibe.failed;
-        let mounted = on && app.get_page() == Page::Wave && !app.get_logged_out();
+        let mounted = on && !app.get_wave_background_on() && app.get_page() == Page::Wave && !app.get_logged_out();
         // За полноэкранным плеером, в мини-плеере, в трее и в свёрнутом окне пятна не видно.
         // Под Wayland Slint может считать окно свёрнутым и после разворачивания из панели
         // (см. `sys::minimize`), поэтому вне Windows смотрим только на видимость.
@@ -480,6 +480,7 @@ impl Ctx {
         #[cfg(not(windows))]
         let shown = w.is_visible();
         let visible = sys::created(w) && shown && !app.get_fullscreen() && !app.get_mini();
+        crate::gui::background::activity(visible && !app.get_logged_out() && app.get_wave_motion() && !self.lite.get() && !app.get_classic());
         app.set_vibe_anim(on);
         if !mounted && self.st.borrow().wave.vibe.handle.is_none() {
             return;

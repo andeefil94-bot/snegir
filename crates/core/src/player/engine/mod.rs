@@ -87,7 +87,7 @@ pub(super) struct Engine {
     paused: bool,
     volume: f32,
     loudness: Loudness,
-    prefetch: Option<(PrefetchKey, Audio)>,
+    prefetch: Option<(PrefetchKey, Track, Audio)>,
     prefetching: Option<PrefetchKey>,
     prefetch_request: u64,
     errors_in_row: u32,
@@ -289,7 +289,7 @@ impl Engine {
             return;
         }
         self.sync();
-        if self.loaded && !self.prefetch.as_ref().is_some_and(|(key, _)| self.q.queue.front().is_some_and(|t| key.matches(&t.id))) {
+        if self.loaded && !self.prefetch.as_ref().is_some_and(|(key, _, _)| self.q.queue.front().is_some_and(|t| key.matches(&t.id))) {
             self.prefetch_next();
         }
         let playing = self.sh().playing;
@@ -356,10 +356,14 @@ impl Engine {
                     self.feedback("radioStarted", None, None);
                     if let Some(api) = self.api.clone() {
                         let tx = self.tx.clone();
-                        let (resume_api, resume_tx) = (api.clone(), tx.clone());
-                        thread::spawn(move || {
-                            let _ = resume_tx.send(Msg::Resume(fetch_resume(&resume_api)));
-                        });
+                        if crate::player::RESTORE_TRACK.load(std::sync::atomic::Ordering::Relaxed) {
+                            let (resume_api, resume_tx) = (api.clone(), tx.clone());
+                            thread::spawn(move || {
+                                let _ = resume_tx.send(Msg::Resume(fetch_resume(&resume_api)));
+                            });
+                        } else {
+                            self.fetch_batch();
+                        }
                         let uid = acc.uid;
                         thread::spawn(move || {
                             let ids = api.liked_ids(&uid);
@@ -384,7 +388,7 @@ impl Engine {
             },
             Msg::PlaySent => self.sh().plays_sent += 1,
             Msg::Resume(res) => match res {
-                Ok(Some(r)) if self.paused && self.q.current.is_none() => self.apply_resume(r),
+                Ok(Some(r)) if crate::player::RESTORE_TRACK.load(std::sync::atomic::Ordering::Relaxed) && self.paused && self.q.current.is_none() => self.apply_resume(r),
                 Ok(_) => self.fetch_batch(),
                 Err(e) => {
                     log(format!("продолжение: {e}"));
@@ -427,7 +431,19 @@ impl Engine {
                     }
                 }
             }
-            Msg::Prefetch { request, key, res } => {
+            Msg::Preferred { gen, original, track, zvuch_single, res } => {
+                if gen == self.gen {
+                    if !crate::player::PREFER_EXPLICIT.load(std::sync::atomic::Ordering::Relaxed) || !crate::api::allow_explicit()
+                        || zvuch_single != crate::player::ZVUCH_SINGLE.load(std::sync::atomic::Ordering::Relaxed) {
+                        self.q.current = Some(original);
+                        self.start_current();
+                    } else {
+                        self.q.current = Some(track);
+                        self.start_resolved(Some(res));
+                    }
+                }
+            }
+            Msg::Prefetch { request, key, track, res } => {
                 if request != self.prefetch_request || self.prefetching.as_ref() != Some(&key) {
                     return;
                 }
@@ -436,13 +452,18 @@ impl Engine {
                 let waiting = !self.loaded && self.q.current.as_ref().is_some_and(|t| t.id == *id);
                 if !key.matches(id) {
                     if waiting {
-                        self.start_download();
+                        if crate::player::PREFER_EXPLICIT.load(std::sync::atomic::Ordering::Relaxed) && crate::api::allow_explicit() {
+                            self.start_current();
+                        } else {
+                            self.start_download();
+                        }
                     }
                     return;
                 }
                 match res {
-                    Ok(b) if waiting => self.play_loaded(b),
-                    Ok(b) => self.prefetch = Some((key, b)),
+                    Ok(b) if waiting && track.id == *id => self.play_loaded(b),
+                    Ok(b) if waiting => { self.q.current = Some(track); self.start_resolved(Some(Ok(b))); },
+                    Ok(b) => self.prefetch = Some((key, track, b)),
                     Err(e) => {
                         log(format!("prefetch {id}: {e}"));
                         if waiting {

@@ -425,7 +425,7 @@ export component BlurredCover inherits Rectangle {
         y: 0;
         width: side;
         height: side;
-        source: App.blurred(root.source);
+        source: App.blur-strength == 0 ? root.source : App.blurred(root.source, App.blur-strength);
         image-fit: fill;
         image-rendering: smooth;
     }

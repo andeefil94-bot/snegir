@@ -1,5 +1,5 @@
 /// Имя, которое Яндекс показывает в списке устройств аккаунта.
-const APP_NAME: &str = "Яндекс Музыка RS";
+const APP_NAME: &str = "Яндекс Музыка Снегирь";
 
 fn main() {
     println!("cargo:rustc-env=APP_NAME={APP_NAME}");

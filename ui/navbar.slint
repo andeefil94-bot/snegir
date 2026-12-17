@@ -63,6 +63,24 @@ export component Navbar inherits TouchArea {
             clicked => { App.navigate(Page.wave); }
         }
     }
+    if !c: Image {
+        x: 16px;
+        y: 66px;
+        width: 23px;
+        height: 23px;
+        source: @image-url("../icons/snegir-mark.svg");
+        image-fit: contain;
+    }
+    if !c: Text {
+        x: 46px;
+        y: 65px;
+        height: 25px;
+        text: "Снегирь";
+        font-size: 17px;
+        font-weight: 700;
+        color: Theme.controls-color-primary-text-enabled-variant;
+        vertical-alignment: center;
+    }
     // Кнопка 16×28 у логотипа, видна только при наведении на навбар.
     Rectangle {
         x: root.width - 8px;
@@ -87,7 +105,7 @@ export component Navbar inherits TouchArea {
 
     nav-links := VerticalLayout {
         x: 12px;
-        y: 76px;
+        y: c ? 76px : 102px;
         width: c ? 48px : parent.width - self.x;
         height: self.preferred-height;
         spacing: 4px;
@@ -97,6 +115,7 @@ export component Navbar inherits TouchArea {
         if !App.hide-nav-concerts: NavLink { icon: Icons.nav-concerts; icon-selected: Icons.nav-concerts-selected; text: T.t("Концерты"); page: Page.concerts; }
         if !App.hide-nav-nonmusic: NavLink { icon: Icons.nav-nonmusic; icon-selected: Icons.nav-nonmusic-selected; text: T.t("Книги и подкасты"); page: Page.nonmusic; }
         NavLink { icon: Icons.nav-collection; icon-selected: Icons.nav-collection-selected; text: T.t("Коллекция"); page: Page.collection; }
+        NavLink { icon: @image-url("../icons/client-settings.svg"); icon-selected: @image-url("../icons/client-settings.svg"); text: "Настройки клиента"; page: Page.client-settings; }
     }
 
     pins := Flickable {

@@ -11,7 +11,7 @@ import { SearchPage } from "search.slint";
 import { ArtistPage } from "artist.slint";
 import { MyArtistsPage } from "artists.slint";
 import { GridPage } from "grid.slint";
-import { AccountMenu, SettingsPage, LoginScreen } from "account.slint";
+import { AccountMenu, SettingsPage, ClientSettingsPage, LoginScreen } from "account.slint";
 import { FullscreenPlayer } from "fullscreen.slint";
 import { TrackMenu, SoundSettings } from "popups.slint";
 import { ShortcutsModal, OverviewModal, AboutModal, VibeInviteModal } from "modals.slint";
@@ -141,6 +141,13 @@ export component AppWindow inherits Window {
             App.vibe-stops[12] 54%, App.vibe-stops[13] 60%, App.vibe-stops[14] 67%, App.vibe-stops[15] 75%);
     }
 
+    if !App.classic && App.wave-background-on: Rectangle {
+        width: root.width;
+        height: root.height;
+        Image { width: parent.width; height: parent.height; source: App.wave-background; image-fit: cover; }
+        Rectangle { background: #00000066; }
+    }
+
     if App.classic: ClassicShell {
         x: 0;
         y: 0;
@@ -164,7 +171,7 @@ export component AppWindow inherits Window {
         border-radius: new-vibe || App.classic ? 0 : Theme.radius-size-xl;
         border-width: new-vibe || App.classic ? 0 : 1px;
         border-color: Theme.outline-color-primary-disabled;
-        background: new-vibe || App.classic ? transparent : Theme.background-color-primary-enabled-content;
+        background: new-vibe || App.classic || App.wave-background-on ? transparent : Theme.background-color-primary-enabled-content;
         // На волне пятно выходит за край контента: обрезка дала бы видимую границу.
         clip: !new-vibe;
 
@@ -189,6 +196,7 @@ export component AppWindow inherits Window {
         if App.page == Page.search && !App.classic: Fade { rise: 8px; SearchPage { } }
         if App.page == Page.artist && !App.classic: Fade { rise: 8px; ArtistPage { } }
         if App.page == Page.artists && !App.classic: Fade { rise: 8px; MyArtistsPage { } }
+        if App.page == Page.client-settings: ClientSettingsPage { }
         if App.page == Page.settings && App.classic: ClassicSettings { }
         if App.page == Page.settings && !App.classic: Fade { rise: 8px; SettingsPage { } }
         if App.page == Page.grid && (!App.classic || App.grid-label): Fade { rise: 8px; GridPage { } }
@@ -197,7 +205,7 @@ export component AppWindow inherits Window {
         if landing && !App.classic: Fade { rise: 8px; LandingPage { } }
         if App.page == Page.chart && !App.classic: Fade { rise: 8px; ChartPage { } }
         if App.page == Page.history: Fade { rise: 8px; HistoryPage { } }
-        if App.page != Page.list && App.page != Page.collection && App.page != Page.wave && App.page != Page.search && App.page != Page.artist && App.page != Page.artists && App.page != Page.settings && App.page != Page.grid && App.page != Page.trends && App.page != Page.concerts && App.page != Page.nonmusic && App.page != Page.chart && App.page != Page.history && App.page != Page.landing: Label {
+        if App.page != Page.list && App.page != Page.collection && App.page != Page.wave && App.page != Page.search && App.page != Page.artist && App.page != Page.artists && App.page != Page.settings && App.page != Page.client-settings && App.page != Page.grid && App.page != Page.trends && App.page != Page.concerts && App.page != Page.nonmusic && App.page != Page.chart && App.page != Page.history && App.page != Page.landing: Label {
             text: T.t("Раздел в разработке");
             color: Theme.controls-color-primary-text-enabled;
             font-size: Theme.font-size-headline-xs;

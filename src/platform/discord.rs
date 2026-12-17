@@ -13,7 +13,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 /// Приложение Discord, под которым все пользователи показывают статус «Слушает».
 /// Его имя видно в профиле («Слушает …»), картинка `logo` — значок в углу обложки.
-pub const APP_ID: &str = "1570815647133474856";
+pub const APP_ID: &str = "1583056589118636075";
 /// Ссылка второй кнопки статуса.
 const PROJECT_URL: &str = env!("CARGO_PKG_REPOSITORY");
 /// Discord принимает не больше 5 обновлений статуса за 20 секунд.
@@ -26,7 +26,7 @@ const PAUSE_MAX: Duration = Duration::from_secs(10 * 60);
 /// активность, хотя клиент отвечает «принято»: статус виден только себе.
 const TEXT_MAX: usize = 128;
 /// Ссылка первой кнопки статуса: сайт со скачиванием.
-const SITE_URL: &str = "https://spolzermod.github.io/yamusic-rs/";
+const SITE_URL: &str = "https://github.com/andeefil94-bot/snegir/releases/latest";
 
 #[derive(Clone, Default)]
 pub struct DiscordCfg {

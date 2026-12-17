@@ -567,7 +567,7 @@ export component WavePage inherits Rectangle {
     }
 
     // Живое пятно: шейдер оригинала. Прозрачность 0,8 и проявление за секунду уже в кадре.
-    if App.vibe-anim: Image {
+    if App.vibe-anim && !App.wave-background-on: Image {
         x: canvas-x + canvas * App.vibe-x;
         y: canvas-y + canvas * App.vibe-y;
         width: canvas * App.vibe-w;
@@ -576,7 +576,7 @@ export component WavePage inherits Rectangle {
         image-fit: fill;
     }
     // Без движения и в «Лёгком» режиме: картинка оригинала, перекрашенная под трек.
-    if !App.vibe-anim: Image {
+    if !App.vibe-anim && !App.wave-background-on: Image {
         x: cx - blob / 2;
         y: 284px + db - blob / 2;
         width: blob;

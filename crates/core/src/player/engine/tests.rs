@@ -85,7 +85,7 @@ fn superseded_prefetch_starts_a_new_worker() {
     engine.api = Some(Api::local_server(format!("http://{}", server.local_addr().unwrap())));
     let track = crate::api::parse_track(&serde_json::json!({"id": 7, "title": "track"})).unwrap();
     let key = PrefetchKey::current(&track.id);
-    engine.prefetching = Some(PrefetchKey { id: key.id.clone(), quality: key.quality.wrapping_add(1) });
+    engine.prefetching = Some(PrefetchKey { id: key.id.clone(), quality: key.quality.wrapping_add(1), prefer_explicit: key.prefer_explicit, zvuch_single: key.zvuch_single });
     engine.q.queue.push_back(track);
     engine.sh().duration = 10.0;
     engine.prefetch_next();
@@ -123,8 +123,8 @@ fn changing_quality_discards_ready_and_inflight_prefetch() {
     let mut key = PrefetchKey::current(&track.id);
     key.quality = key.quality.wrapping_add(1);
     engine.q.queue.push_back(track.clone());
-    engine.q.current = Some(track);
-    engine.prefetch = Some((key.clone(), audio()));
+    engine.q.current = Some(track.clone());
+    engine.prefetch = Some((key.clone(), track.clone(), audio()));
     engine.loaded = true;
     engine.paused = false;
     engine.crossfade = Duration::from_secs(1);
@@ -134,9 +134,9 @@ fn changing_quality_discards_ready_and_inflight_prefetch() {
     engine.start_current();
     assert!(engine.prefetch.is_none() && engine.current_buf.is_none() && engine.sh().error.is_none(), "устаревший трек передан в плеер");
     engine.prefetching = Some(key.clone());
-    engine.handle(Msg::Prefetch { request: engine.prefetch_request.wrapping_sub(1), key: key.clone(), res: Ok(audio()) });
+    engine.handle(Msg::Prefetch { request: engine.prefetch_request.wrapping_sub(1), key: key.clone(), track: track.clone(), res: Ok(audio()) });
     assert!(engine.prefetching.is_some() && engine.prefetch.is_none());
-    engine.handle(Msg::Prefetch { request: engine.prefetch_request, key, res: Ok(audio()) });
+    engine.handle(Msg::Prefetch { request: engine.prefetch_request, key, track, res: Ok(audio()) });
     assert!(engine.prefetching.is_none() && engine.prefetch.is_none() && engine.current_buf.is_none());
 }
 

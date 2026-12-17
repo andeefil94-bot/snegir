@@ -6875,6 +6875,7 @@ dependencies = [
  "base64 0.22.1",
  "chrono",
  "hmac 0.12.1",
+ "htmlparser",
  "image",
  "md-5",
  "miniz_oxide 0.8.9",

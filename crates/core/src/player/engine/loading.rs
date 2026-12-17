@@ -11,6 +11,38 @@ use crate::player::{Audio, Cmd, Msg, PrefetchKey};
 
 use super::Engine;
 
+fn explicit_match(original: &Track, candidate: &Track) -> bool {
+    candidate.explicit && candidate.id != original.id
+        && !original.artist_list.is_empty() && original.artist_list.iter().all(|a| !a.id.is_empty())
+        && original.artist_list.iter().map(|a| &a.id).eq(candidate.artist_list.iter().map(|a| &a.id))
+        && !original.title.trim().is_empty()
+        && original.title.trim().eq_ignore_ascii_case(candidate.title.trim())
+        && original.version.trim().eq_ignore_ascii_case(candidate.version.trim())
+        && original.duration_ms > 0 && candidate.duration_ms > 0
+        && original.duration_ms.abs_diff(candidate.duration_ms) <= 3000
+        && (original.kind.is_empty() || original.kind == "music")
+        && (candidate.kind.is_empty() || candidate.kind == "music")
+}
+
+#[cfg(test)]
+mod preference_tests {
+    use super::*;
+
+    #[test]
+    fn only_a_matching_explicit_recording_is_selected() {
+        let track = |id, artist, duration, explicit| crate::api::parse_track(&serde_json::json!({
+            "id": id, "title": "Song", "durationMs": duration,
+            "artists": [{"id": artist, "name": "Artist"}],
+            "contentWarning": if explicit { "explicit" } else { "" }
+        })).unwrap();
+        let original = track(1, 42, 180_000, false);
+        assert!(explicit_match(&original, &track(2, 42, 181_000, true)));
+        assert!(!explicit_match(&original, &track(2, 43, 181_000, true)));
+        assert!(!explicit_match(&original, &track(2, 42, 190_000, true)));
+        assert!(!explicit_match(&original, &track(2, 42, 180_000, false)));
+    }
+}
+
 pub(super) fn load_track(api: &Api, t: &Track, quality: u8) -> Res<Audio> {
     let link = api.stream_url(&t.id, quality)?;
     if !link.expects_flac() {
@@ -31,12 +63,68 @@ fn open_track(api: &Api, t: &Track, link: StreamUrl) -> Res<Audio> {
     Ok((buf, dec, format))
 }
 
+fn preferred_audio(api: &Api, t: &Track, quality: u8, prefer: bool, has_plus: bool, single: bool) -> (Track, Res<Audio>) {
+    if prefer && has_plus && (t.kind.is_empty() || t.kind == "music") && api.stream_url(&t.id, quality).is_ok() {
+        if let Ok(audio) = crate::player::zvuch::load(t, single) {
+            return (t.clone(), Ok(audio));
+        }
+    }
+    if prefer && !t.explicit && !t.artist_list.is_empty() && (t.kind.is_empty() || t.kind == "music") {
+        let query = format!("{} {}", t.artists, t.title);
+        if let Some(mut candidate) = api.search_explicit_candidates(&query).ok()
+            .and_then(|tracks| tracks.into_iter().find(|c| explicit_match(t, c))) {
+            if let Ok(audio) = load_track(api, &candidate, quality) {
+                candidate.retain_source_from(t);
+                return (candidate, Ok(audio));
+            }
+        }
+    }
+    (t.clone(), load_track(api, t, quality))
+}
+
 impl Engine {
     pub(super) fn start_current(&mut self) {
         self.gen += 1;
         self.loaded = false;
         self.wave.listen = None;
         self.current_buf = None;
+        let Some(t) = self.q.current.clone() else { return };
+        if self.prefetch.as_ref().is_some_and(|(key, _, _)| key.matches(&t.id)) {
+            let (_, track, audio) = self.prefetch.take().unwrap();
+            self.q.current = Some(track);
+            self.start_resolved(Some(Ok(audio)));
+            return;
+        }
+        if crate::player::PREFER_EXPLICIT.load(std::sync::atomic::Ordering::Relaxed)
+            && crate::api::allow_explicit() && !t.artist_list.is_empty()
+            && (t.kind.is_empty() || t.kind == "music") {
+            if let Some(api) = self.api.clone() {
+                self.prefetch = None;
+                self.prefetching = None;
+                let gen = self.gen;
+                let tx = self.tx.clone();
+                let quality = crate::api::QUALITY.load(std::sync::atomic::Ordering::Relaxed);
+                let has_plus = self.sh().has_plus;
+                let zvuch_single = crate::player::ZVUCH_SINGLE.load(std::sync::atomic::Ordering::Relaxed);
+                {
+                    let mut s = self.sh();
+                    s.track = Some(t.clone());
+                    s.track_generation = gen;
+                    s.position = 0.0;
+                    s.duration = t.duration_ms as f32 / 1000.0;
+                    s.loading = true;
+                }
+                thread::spawn(move || {
+                    let (chosen, res) = preferred_audio(&api, &t, quality, true, has_plus, zvuch_single);
+                    let _ = tx.send(Msg::Preferred { gen, original: t, track: chosen, zvuch_single, res });
+                });
+                return;
+            }
+        }
+        self.start_resolved(None);
+    }
+
+    pub(super) fn start_resolved(&mut self, ready: Option<crate::api::Res<Audio>>) {
         let Some(t) = self.q.current.clone() else { return };
         self.wave.begin_listen(&self.q.source, &self.uid, &t, false, false);
         self.feedback("trackStarted", Some(&t), None);
@@ -49,8 +137,15 @@ impl Engine {
             s.duration = t.duration_ms as f32 / 1000.0;
             s.loading = true;
         }
-        if self.prefetch.as_ref().is_some_and(|(key, _)| key.matches(&t.id)) {
-            let (_, b) = self.prefetch.take().unwrap();
+        if let Some(res) = ready {
+            match res {
+                Ok(audio) => self.play_loaded(audio),
+                Err(e) => self.on_load_error(e),
+            }
+            return;
+        }
+        if self.prefetch.as_ref().is_some_and(|(key, _, _)| key.matches(&t.id)) {
+            let (_, _, b) = self.prefetch.take().unwrap();
             self.play_loaded(b);
             return;
         }
@@ -82,7 +177,7 @@ impl Engine {
             return;
         }
         let Some(next) = self.q.queue.front().cloned() else { return };
-        let have = self.prefetch.as_ref().is_some_and(|(key, _)| key.matches(&next.id));
+        let have = self.prefetch.as_ref().is_some_and(|(key, _, _)| key.matches(&next.id));
         if have || self.prefetching.as_ref().is_some_and(|key| key.matches(&next.id)) {
             return;
         }
@@ -92,9 +187,10 @@ impl Engine {
         let request = self.prefetch_request;
         self.prefetching = Some(key.clone());
         let tx = self.tx.clone();
+        let has_plus = self.sh().has_plus;
         thread::spawn(move || {
-            let res = load_track(&api, &next, key.quality);
-            let _ = tx.send(Msg::Prefetch { request, key, res });
+            let (track, res) = preferred_audio(&api, &next, key.quality, key.prefer_explicit, has_plus, key.zvuch_single);
+            let _ = tx.send(Msg::Prefetch { request, key, track, res });
         });
     }
 

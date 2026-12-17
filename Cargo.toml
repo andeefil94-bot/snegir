@@ -4,8 +4,8 @@ version = "1.2.1"
 edition = "2021"
 rust-version = "1.95"
 license = "GPL-3.0-only"
-description = "Яндекс Музыка RS — неофициальный клиент Яндекс Музыки на Rust"
-repository = "https://github.com/SpolzerMod/yamusic-rs"
+description = "Яндекс Музыка Снегирь — неофициальный клиент Яндекс Музыки на Rust"
+repository = "https://github.com/andeefil94-bot/snegir"
 
 [workspace]
 members = [".", "crates/core"]

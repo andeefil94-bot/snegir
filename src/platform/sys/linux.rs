@@ -101,6 +101,13 @@ pub fn pick_audio(_: &slint::Window, title: &str) -> Vec<String> {
         .unwrap_or_default()
 }
 
+pub fn pick_background(_: &slint::Window, title: &str) -> Option<String> {
+    let masks = "*.jpg *.jpeg *.png *.webp *.gif *.mp4 *.webm *.mov *.mkv";
+    dialog("zenity", &["--file-selection", "--title", title, "--file-filter", masks])
+        .or_else(|| dialog("kdialog", &["--title", title, "--getopenfilename", ".", masks]))
+        .flatten()
+}
+
 pub fn pick_folder(_: &slint::Window, title: &str, start: &str) -> Option<String> {
     let start = format!("{}/", start.trim_end_matches('/'));
     dialog("zenity", &["--file-selection", "--directory", "--title", title, "--filename", &start])

@@ -58,47 +58,26 @@ const ROTATION: [[f32; 3]; 3] = [[-0.3, 0.3, 0.2], [-0.3, -0.3, -0.2], [-0.3, -0
 
 // ---------- звук ----------
 
-/// Размер окна анализатора: `analyser.fftSize = 32`.
+/// Окно выходного сигнала, достаточное для различения баса и верхних частот.
 const FFT: usize = TAP_LEN;
 
-/// Средние уровни трёх полос, как `getAverageFrequencies` оригинала: 0–250, 500–2000 и
-/// 2000–4000 Гц. Ширину полосы оригинал считает как `sampleRate / frequencyBinCount`,
-/// то есть вдвое шире настоящей, — так и оставлено, иначе отклик был бы другим.
+/// Энергия отдельных частот по алгоритму Гёрцеля; никакой работы в аудиопотоке.
 fn bands(x: &[f32; FFT], rate: u32) -> [f64; 3] {
-    let bytes = byte_frequency_data(x);
-    let width = rate.max(8000) as f64 / (FFT / 2) as f64;
-    let mut out = [0f64; 3];
-    for (o, (low, high)) in out.iter_mut().zip([(0.0, 250.0), (500.0, 2000.0), (2000.0, 4000.0)]) {
-        let (a, b) = ((low / width).floor() as usize, (high / width).floor() as usize);
-        let sum: f64 = (a..=b).map(|i| bytes.get(i).copied().unwrap_or(0) as f64 / 256.0).sum();
-        *o = sum / (b - a + 1) as f64;
-    }
-    out
-}
-
-/// `AnalyserNode.getByteFrequencyData` при `smoothingTimeConstant = 0`: окно Блэкмана, БПФ,
-/// модуль, делённый на размер окна, децибелы от −100 до −30 в байт.
-fn byte_frequency_data(x: &[f32; FFT]) -> [u8; FFT / 2] {
-    use std::f64::consts::PI;
-    let mut w = [0f64; FFT];
-    for (i, v) in w.iter_mut().enumerate() {
-        let p = i as f64 / FFT as f64;
-        let window = 0.42 - 0.5 * (2.0 * PI * p).cos() + 0.08 * (4.0 * PI * p).cos();
-        *v = x[i] as f64 * window;
-    }
-    let mut out = [0u8; FFT / 2];
-    for (k, o) in out.iter_mut().enumerate() {
-        let (mut re, mut im) = (0f64, 0f64);
-        for (n, v) in w.iter().enumerate() {
-            let a = 2.0 * PI * (k * n) as f64 / FFT as f64;
-            re += v * a.cos();
-            im -= v * a.sin();
-        }
-        let mag = (re * re + im * im).sqrt() / FFT as f64;
-        let db = if mag == 0.0 { -100.0 } else { 20.0 * mag.log10() };
-        *o = (255.0 * (db + 100.0) / 70.0).clamp(0.0, 255.0) as u8;
-    }
-    out
+    let rate = rate.max(8000) as f64;
+    let groups = [[80.0, 150.0, 230.0], [600.0, 1100.0, 1800.0], [2200.0, 3000.0, 3900.0]];
+    groups.map(|freqs| {
+        let energy = freqs.into_iter().map(|freq| {
+            let coeff = 2.0 * (std::f64::consts::TAU * freq / rate).cos();
+            let (mut prev, mut prev2) = (0.0, 0.0);
+            for &sample in x {
+                let next = sample as f64 + coeff * prev - prev2;
+                prev2 = prev;
+                prev = next;
+            }
+            (prev * prev + prev2 * prev2 - coeff * prev * prev2).max(0.0).sqrt() / FFT as f64
+        }).sum::<f64>() / 3.0;
+        (energy * 12.0).clamp(0.0, 1.0)
+    })
 }
 
 /// Чтение отвода звука ([`TAP`]): если звуковой поток не писал дольше 150 мс (выход закрыт
@@ -1006,10 +985,19 @@ mod tests {
 
     #[test]
     fn silence_and_full_scale() {
-        assert_eq!(byte_frequency_data(&[0.0; FFT]), [0; FFT / 2]);
-        // Постоянный уровень 1: нулевая полоса на пределе шкалы.
-        assert_eq!(byte_frequency_data(&[1.0; FFT])[0], 255);
         assert_eq!(bands(&[0.0; FFT], 48_000), [0.0; 3]);
+    }
+
+    #[test]
+    fn frequency_bands_respond_to_different_notes_and_volume() {
+        let tone = |hz: f64, amp: f64| std::array::from_fn(|i| {
+            (amp * (std::f64::consts::TAU * hz * i as f64 / 48_000.0).sin()) as f32
+        });
+        let bass = bands(&tone(150.0, 0.1), 48_000);
+        let treble = bands(&tone(3000.0, 0.1), 48_000);
+        assert!(bass[0] > bass[2] * 2.0, "{bass:?}");
+        assert!(treble[2] > treble[0] * 2.0, "{treble:?}");
+        assert!(bands(&tone(150.0, 0.02), 48_000)[0] < bass[0]);
     }
 
     #[test]

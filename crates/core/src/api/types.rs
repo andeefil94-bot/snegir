@@ -106,6 +106,14 @@ pub struct Track {
     pub stream_progress: Option<f32>,
 }
 
+impl Track {
+    /// Сохранить привязку к выбранной строке очереди при выборе другой версии.
+    pub fn retain_source_from(&mut self, original: &Track) {
+        self.playlist_slot.clone_from(&original.playlist_slot);
+        self.batch_id.clone_from(&original.batch_id);
+    }
+}
+
 /// `trackParameters` из ответа API.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[cfg_attr(not(target_os = "android"), allow(dead_code))]

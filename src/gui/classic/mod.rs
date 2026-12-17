@@ -18,8 +18,6 @@ use super::{covers, pages, with_ctx, App, CardItem, Ctx, MenuEntry, Page};
 
 /// Сторона размытой картинки: растянутая на всю шапку она всё равно без деталей.
 const BLUR_SIDE: u32 = 96;
-/// Размытие 50 на шапке шириной около 1350 в пикселях уменьшенной картинки.
-const BLUR_RADIUS: usize = 3;
 
 thread_local! {
     static FONTS: [OnceCell<Option<skia_safe::Font>>; 2] = const { [OnceCell::new(), OnceCell::new()] };
@@ -83,7 +81,7 @@ fn feed_card_height(c: &LCard, width: f32) -> f32 {
 }
 
 /// Три прохода усреднения по строкам и столбцам — почти гауссово размытие.
-fn blur(px: &mut Vec<[f32; 3]>, side: usize) {
+fn blur(px: &mut Vec<[f32; 3]>, side: usize, radius: usize) {
     let mut out = px.clone();
     for _ in 0..3 {
         for step in [1, side] {
@@ -91,13 +89,13 @@ fn blur(px: &mut Vec<[f32; 3]>, side: usize) {
                 let at = |i: usize| if step == 1 { line * side + i } else { i * side + line };
                 for i in 0..side {
                     let mut sum = [0.0; 3];
-                    for k in 0..=2 * BLUR_RADIUS {
-                        let j = (i + k).saturating_sub(BLUR_RADIUS).min(side - 1);
+                    for k in 0..=2 * radius {
+                        let j = (i + k).saturating_sub(radius).min(side - 1);
                         for (s, v) in sum.iter_mut().zip(px[at(j)]) {
                             *s += v;
                         }
                     }
-                    out[at(i)] = sum.map(|s| s / (2 * BLUR_RADIUS + 1) as f32);
+                    out[at(i)] = sum.map(|s| s / (2 * radius + 1) as f32);
                 }
             }
             std::mem::swap(px, &mut out);
@@ -105,7 +103,7 @@ fn blur(px: &mut Vec<[f32; 3]>, side: usize) {
     }
 }
 
-fn blurred(image: &Image) -> Image {
+fn blurred(image: &Image, strength: i32) -> Image {
     let Some(src) = image.to_rgba8() else { return Image::default() };
     let (w, h) = (src.width(), src.height());
     if w == 0 || h == 0 {
@@ -114,7 +112,7 @@ fn blurred(image: &Image) -> Image {
     let Some(full) = image::RgbaImage::from_raw(w, h, src.as_bytes().to_vec()) else { return Image::default() };
     let small = image::imageops::resize(&full, BLUR_SIDE, BLUR_SIDE, image::imageops::FilterType::Triangle);
     let mut px: Vec<[f32; 3]> = small.pixels().map(|p| [p[0] as f32, p[1] as f32, p[2] as f32]).collect();
-    blur(&mut px, BLUR_SIDE as usize);
+    blur(&mut px, BLUR_SIDE as usize, strength.clamp(1, 3) as usize * 2 - 1);
     let mut out = SharedPixelBuffer::<Rgba8Pixel>::new(BLUR_SIDE, BLUR_SIDE);
     for (o, p) in out.make_mut_slice().iter_mut().zip(px) {
         *o = Rgba8Pixel { r: p[0] as u8, g: p[1] as u8, b: p[2] as u8, a: 255 };
@@ -286,7 +284,7 @@ pub(in crate::gui) fn register(app: &App) {
             }
         })
     });
-    app.on_blurred(|image| blurred(&image));
+    app.on_blurred(|image, strength| blurred(&image, strength));
     app.on_open_sort_menu(|kind, x, y| with_ctx(|c| c.open_sort_menu(&kind, x, y)));
     app.on_shuffle_header(|| with_ctx(|c| c.shuffle_header()));
     app.on_grid_rows(|kind, cols, card, count| {

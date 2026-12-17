@@ -2,6 +2,8 @@
 
 export global Theme {
     in-out property <bool> dark: true;
+    in-out property <int> accent: 0;
+    property <color> accent-color: accent == 1 ? #ff6576 : accent == 2 ? #a78bfa : accent == 3 ? #54c9ba : #ffff00;
     out property <brush> background-color-primary-enabled-basic: dark ? #000000 : #f5f5f5;
     out property <brush> background-color-primary-enabled-content: dark ? #121212 : #ffffff;
     out property <brush> background-color-primary-enabled-header: dark ? #00000080 : #ffffff3d;
@@ -27,19 +29,19 @@ export global Theme {
     out property <brush> controls-color-plus-on-default-disabled: dark ? #999999 : #999999;
     out property <brush> controls-color-plus-on-default-enabled: dark ? #ffffffe6 : #ffffffe6;
     out property <brush> controls-color-primary-default-disabled: dark ? #333333 : #cccccc;
-    out property <brush> controls-color-primary-default-enabled: dark ? #ffff00 : #ffee00;
-    out property <brush> controls-color-primary-default-focused-stroke: dark ? #ffff0080 : #ffee0080;
-    out property <brush> controls-color-primary-default-hovered: dark ? #dada0b : #f5e400;
-    out property <brush> controls-color-primary-default-pressed: dark ? #ffff80 : #fff780;
+    out property <brush> controls-color-primary-default-enabled: accent == 0 && !dark ? #ffee00 : accent-color;
+    out property <brush> controls-color-primary-default-focused-stroke: accent == 0 ? (dark ? #ffff0080 : #ffee0080) : accent-color.transparentize(0.5);
+    out property <brush> controls-color-primary-default-hovered: accent == 0 ? (dark ? #dada0b : #f5e400) : accent-color.transparentize(0.12);
+    out property <brush> controls-color-primary-default-pressed: accent == 0 ? (dark ? #ffff80 : #fff780) : accent-color.transparentize(0.25);
     out property <brush> controls-color-primary-on-default-disabled: dark ? #4d4d4d : #a3a3a3;
     out property <brush> controls-color-primary-on-default-enabled: dark ? #000000 : #000000;
     out property <brush> controls-color-primary-on-outline-disabled: dark ? #666666 : #cccccc;
     out property <brush> controls-color-primary-on-outline-enabled: dark ? #ffffff : #1a1a1a;
     out property <brush> controls-color-primary-outline-disabled: dark ? #333333 : #e6e6e6;
     out property <brush> controls-color-primary-outline-enabled: dark ? #333333 : #e6e6e6;
-    out property <brush> controls-color-primary-outline-focused-stroke: dark ? #ffff0080 : #ffee0080;
+    out property <brush> controls-color-primary-outline-focused-stroke: accent == 0 ? (dark ? #ffff0080 : #ffee0080) : accent-color.transparentize(0.5);
     out property <brush> controls-color-primary-outline-hovered: dark ? #4d4d4d : #cccccc;
-    out property <brush> controls-color-primary-outline-hovered-stroke: dark ? #dada0b : #f5e400;
+    out property <brush> controls-color-primary-outline-hovered-stroke: accent == 0 ? (dark ? #dada0b : #f5e400) : accent-color.transparentize(0.12);
     out property <brush> controls-color-primary-outline-pressed: dark ? #666666 : #ffffff;
     out property <brush> controls-color-primary-outline-selected-stroke: dark ? #ffff00 : #0449c8;
     out property <brush> controls-color-primary-text-disabled: dark ? #4d4d4d : #4d4d4d;
@@ -79,9 +81,9 @@ export global Theme {
     out property <brush> controls-color-secondary-text-selected: dark ? #e6e6e6 : #e6e6e6;
     out property <brush> logo-color-primary-back: dark ? #00000000 : #000000;
     out property <brush> logo-color-primary-enabled: dark ? #ffffff : #000000;
-    out property <brush> logo-color-primary-player: dark ? #ffff00 : #ffee00;
+    out property <brush> logo-color-primary-player: accent == 0 && !dark ? #ffee00 : accent-color;
     out property <brush> logo-color-primary-text: dark ? #ffff00 : #000000;
-    out property <brush> logo-color-primary-variant: dark ? #ffff00 : #ffee00;
+    out property <brush> logo-color-primary-variant: accent == 0 && !dark ? #ffee00 : accent-color;
     out property <brush> message-color-error-text-enabled: dark ? #fb2904 : #fb2904;
     out property <brush> message-color-successful-text-enabled: dark ? #37c84f : #37c84f;
     out property <brush> outline-color-primary-disabled: dark ? #ffffff0a : #0000001a;

@@ -1,6 +1,7 @@
 //! Движок воспроизведения: очередь, сессия волны, предзагрузка и аудиопоток.
 
 mod engine;
+mod zvuch;
 mod queue;
 pub mod trailer;
 mod wave_session;
@@ -14,6 +15,11 @@ use std::sync::mpsc::{self, Sender};
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
+
+/// Предпочтение подтверждённых Explicit-версий в каталоге сервиса.
+pub static PREFER_EXPLICIT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+pub static ZVUCH_SINGLE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+pub static RESTORE_TRACK: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
 
 use engine::Engine;
 use wave_session::Resume;
@@ -148,15 +154,19 @@ pub enum Cmd {
 struct PrefetchKey {
     id: String,
     quality: u8,
+    prefer_explicit: bool,
+    zvuch_single: bool,
 }
 
 impl PrefetchKey {
     fn current(id: &str) -> Self {
-        Self { id: id.to_owned(), quality: crate::api::QUALITY.load(std::sync::atomic::Ordering::Relaxed) }
+        Self { id: id.to_owned(), quality: crate::api::QUALITY.load(std::sync::atomic::Ordering::Relaxed), prefer_explicit: PREFER_EXPLICIT.load(std::sync::atomic::Ordering::Relaxed) && crate::api::allow_explicit(), zvuch_single: ZVUCH_SINGLE.load(std::sync::atomic::Ordering::Relaxed) }
     }
 
     fn matches(&self, id: &str) -> bool {
         self.id == id && self.quality == crate::api::QUALITY.load(std::sync::atomic::Ordering::Relaxed)
+            && self.prefer_explicit == (PREFER_EXPLICIT.load(std::sync::atomic::Ordering::Relaxed) && crate::api::allow_explicit())
+            && self.zvuch_single == ZVUCH_SINGLE.load(std::sync::atomic::Ordering::Relaxed)
     }
 }
 
@@ -183,7 +193,8 @@ enum Msg {
     ReactionFinished { uid: String, id: String, seq: u64, kind: Reaction, remove: bool, result: Res<()> },
     Batch { res: Res<Batch>, replace: bool, gen: u64 },
     Audio { gen: u64, res: Res<Audio> },
-    Prefetch { request: u64, key: PrefetchKey, res: Res<Audio> },
+    Preferred { gen: u64, original: Track, track: Track, zvuch_single: bool, res: Res<Audio> },
+    Prefetch { request: u64, key: PrefetchKey, track: Track, res: Res<Audio> },
     Resume(Res<Option<Resume>>),
     PlaySent,
 }

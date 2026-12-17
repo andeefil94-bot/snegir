@@ -278,6 +278,13 @@ impl Api {
         })
     }
 
+    /// Короткий поиск для выбора версии перед воспроизведением.
+    pub fn search_explicit_candidates(&self, text: &str) -> Res<Vec<Track>> {
+        let query = [("text", text), ("type", "track"), ("page", "0"), ("nocorrect", "false")];
+        let request = self.req(Method::GET, "/search").query(&query).timeout(std::time::Duration::from_secs(3));
+        self.send(request).map(|v| results(&v, "tracks", parse_track))
+    }
+
     /// Подсказки поиска: лучший результат и варианты запроса.
     pub fn search_suggest(&self, part: &str) -> Res<(Option<Card>, Vec<String>)> {
         let v = self.get("/search/suggest", &[("part", part)])?;

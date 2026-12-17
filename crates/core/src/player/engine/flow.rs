@@ -96,7 +96,7 @@ impl Engine {
             return;
         }
         self.q.retain_wave_refresh();
-        if let Some((key, _)) = &self.prefetch {
+        if let Some((key, _, _)) = &self.prefetch {
             if !self.q.queue.iter().any(|t| key.matches(&t.id)) {
                 self.prefetch = None;
             }

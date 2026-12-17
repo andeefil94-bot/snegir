@@ -5,5 +5,6 @@ pub mod decode;
 pub mod eq;
 pub mod fade;
 pub mod flac;
+pub mod normalize;
 pub mod output;
 pub mod stream;

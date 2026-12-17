@@ -9,6 +9,7 @@ use crate::audio::ahead::Ahead;
 use crate::audio::decode::Decoded;
 use crate::audio::eq::Eq;
 use crate::audio::fade::Fade;
+use crate::audio::normalize::Normalize;
 use crate::audio::output::Output;
 use crate::config::log;
 use crate::player::{Loudness, Repeat};
@@ -114,7 +115,7 @@ impl Engine {
     pub(super) fn source(&mut self, src: Decoded, fade_in: Duration) -> impl rodio::Source<Item = f32> + Send + 'static {
         self.fade_out = Arc::default();
         let rate = self.audio.as_ref().map_or_else(|| src.sample_rate(), |(out, _)| out.sample_rate());
-        let eq = Eq::new(src, self.eq.clone());
+        let eq = Eq::new(Normalize::new(src), self.eq.clone());
         Fade::new(Ahead::new(eq, rate), fade_in, self.fade_out.clone())
     }
 
@@ -126,7 +127,7 @@ impl Engine {
             return false;
         }
         let next_ready = match (self.q.queue.front(), &self.prefetch) {
-            (Some(next), Some((key, _))) => key.matches(&next.id),
+            (Some(next), Some((key, _, _))) => key.matches(&next.id),
             _ => false,
         };
         let fade = self.crossfade.as_secs_f32();

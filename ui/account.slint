@@ -71,7 +71,7 @@ component Toggle inherits Rectangle {
     width: 32px;
     height: 20px;
     border-radius: 10px;
-    background: on ? #ffee00 : Theme.dark ? #ffffff1f : #00000012;
+    background: on ? Theme.controls-color-primary-default-enabled : Theme.dark ? #ffffff1f : #00000012;
     Rectangle {
         x: on ? 14px : 2px;
         y: 2px;
@@ -560,6 +560,13 @@ export component SettingsPage inherits Rectangle {
                 clicked => { App.setting("wave-motion"); }
             }
             SettingItem {
+                title: "Музыка без цензуры";
+                desc: "Искать совпадающую запись на Zvuch и в Яндекс Музыке";
+                toggle: true;
+                on: App.prefer-explicit;
+                clicked => { App.setting("prefer-explicit"); }
+            }
+            SettingItem {
                 title: T.t("Логарифмическая громкость");
                 desc: T.t("Громкость меняется ровнее на слух, тихие уровни настраиваются точнее");
                 toggle: true;
@@ -672,6 +679,71 @@ export component SettingsPage inherits Rectangle {
         content-y <=> flick.content-y;
         content-height: flick.content-height;
     }
+}
+
+// Настройки клиента собраны отдельно от настроек аккаунта.
+export component ClientSettingsPage inherits Rectangle {
+    property <bool> reset-confirm;
+    flick := Flickable {
+        mouse-drag-pan-enabled: false;
+        content-height: list.y + list.preferred-height + 48px;
+        Label {
+            x: 24px; y: 24px; height: 36px;
+            text: "Настройки клиента · Снегирь";
+            font-family: "YS Music Headline";
+            font-size: Theme.font-size-headline-xl;
+            font-weight: 700;
+            color: Theme.controls-color-primary-text-enabled-variant;
+        }
+        list := VerticalLayout {
+            x: 24px; y: 96px;
+            width: min(520px, flick.width - 48px);
+            spacing: 28px;
+            alignment: start;
+            VerticalLayout {
+                spacing: 16px;
+                Label { text: "Контент"; font-size: 19px; font-weight: 700; color: Theme.controls-color-primary-text-enabled-variant; }
+                SettingItem { title: "Музыка без цензуры"; desc: "Искать совпадающую запись на Zvuch, затем в Яндекс Музыке"; toggle: true; on: App.prefer-explicit; clicked => { App.setting("prefer-explicit"); } }
+                if App.prefer-explicit: SettingItem { title: "Пробовать версию Single на Zvuch"; desc: "Перезапустите трек после изменения"; toggle: true; on: App.zvuch-single; clicked => { App.setting("zvuch-single"); } }
+                Label { text: "Источник и метка Explicit не гарантируют отсутствие запикивания."; wrap: word-wrap; font-size: 12px; color: Theme.controls-color-primary-text-enabled; }
+                SettingItem { title: "Треки 18+"; desc: "Разрешать доступные треки с маркировкой"; toggle: true; on: App.allow-explicit; clicked => { App.account-action("explicit"); } }
+                SettingItem { title: "Показывать маркировку Explicit"; toggle: true; on: App.show-explicit; clicked => { App.setting("show-explicit"); } }
+            }
+            VerticalLayout {
+                spacing: 16px;
+                Label { text: "Кастомизация"; font-size: 19px; font-weight: 700; color: Theme.controls-color-primary-text-enabled-variant; }
+                SettingItem { title: "Акцентный цвет"; desc: App.client-accent == 1 ? "Коралловый" : App.client-accent == 2 ? "Фиолетовый" : App.client-accent == 3 ? "Бирюзовый" : "Жёлтый"; clicked => { App.setting("accent-next"); } }
+                SettingItem { title: "Размытие фоновых обложек"; desc: App.blur-strength == 0 ? "Выключено" : App.blur-strength == 1 ? "Слабое" : App.blur-strength == 2 ? "Среднее" : "Сильное"; clicked => { App.setting("blur-next"); } }
+                SettingItem { title: "Анимации"; desc: "Лёгкий режим также уменьшает расход памяти"; toggle: true; on: App.motion; clicked => { App.setting(App.motion ? "mode:lite" : "mode:smooth"); } }
+                SettingItem { title: "Живой фон Моей волны"; toggle: true; on: App.wave-motion; clicked => { App.setting("wave-motion"); } }
+                SettingItem { title: "Выбрать фон Моей волны"; desc: "Фон приложения · фото, GIF или видео"; clicked => { App.setting("background-select"); } }
+                if App.wave-background-on: SettingItem { title: "Вернуть стандартный фон"; clicked => { App.setting("background-clear"); } }
+                ModeOption { title: "Тёмная тема"; selected: App.theme-mode == "dark"; clicked => { App.account-action("theme:dark"); } }
+                ModeOption { title: "Светлая тема"; selected: App.theme-mode == "light"; clicked => { App.account-action("theme:light"); } }
+                ModeOption { title: "Как в системе"; selected: App.theme-mode == "system"; clicked => { App.account-action("theme:system"); } }
+            }
+            VerticalLayout {
+                spacing: 16px;
+                Label { text: "Воспроизведение"; font-size: 19px; font-weight: 700; color: Theme.controls-color-primary-text-enabled-variant; }
+                ModeOption { title: "Превосходное качество"; desc: "Lossless при наличии"; selected: App.quality == 0; clicked => { App.set-quality(0); } }
+                ModeOption { title: "Оптимальное качество"; selected: App.quality == 1; clicked => { App.set-quality(1); } }
+                ModeOption { title: "Экономичное качество"; selected: App.quality == 2; clicked => { App.set-quality(2); } }
+                SettingItem { title: "Плавный переход между треками"; toggle: true; on: App.crossfade; clicked => { App.setting("crossfade"); } }
+                if App.crossfade: SecondsSlider { value: App.crossfade-secs; changed(v) => { App.setting("crossfade:" + v); } }
+                SettingItem { title: "Нормализация громкости"; desc: "Плавное выравнивание уровня во время воспроизведения"; toggle: true; on: App.normalize-volume; clicked => { App.setting("normalize-volume"); } }
+                SettingItem { title: "Восстанавливать последний трек"; desc: "При следующем запуске"; toggle: true; on: App.restore-track; clicked => { App.setting("restore-track"); } }
+            }
+            VerticalLayout {
+                spacing: 16px;
+                Label { text: "Дополнительно"; font-size: 19px; font-weight: 700; color: Theme.controls-color-primary-text-enabled-variant; }
+                SettingItem { title: "Очистить кэш изображений в памяти"; clicked => { App.setting("clear"); } }
+                SettingItem { title: "Экономия ресурсов"; desc: "Выключает анимации и уменьшает кэш"; toggle: true; on: !App.motion; clicked => { App.setting(App.motion ? "mode:lite" : "mode:smooth"); } }
+                SettingItem { title: root.reset-confirm ? "Подтвердить сброс настроек клиента" : "Сбросить настройки клиента"; desc: root.reset-confirm ? "Нажмите ещё раз для сброса" : "Аккаунт и коллекция сохранятся"; clicked => { if root.reset-confirm { App.setting("reset-client"); root.reset-confirm = false; } else { root.reset-confirm = true; } } }
+                SettingItem { title: "О приложении"; desc: "Снегирь · версия " + App.version; clicked => { App.about-open = true; } }
+            }
+        }
+    }
+    ScrollBar { content-y <=> flick.content-y; content-height: flick.content-height; }
 }
 
 // Вход: код устройства для ya.ru/device. Окно поверх приложения, пока нет токена.

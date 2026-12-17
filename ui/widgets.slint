@@ -575,6 +575,7 @@ export component ArtistLinks inherits Rectangle {
 
 // Значок «!» у трека с ограничением: при наведении показывает пояснение.
 export component ExplicitMark inherits Rectangle {
+    visible: App.show-explicit;
     in property <brush> ink: Theme.controls-color-primary-text-enabled;
     in property <length> size: 18px;
     width: size;

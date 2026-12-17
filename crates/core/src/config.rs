@@ -68,10 +68,22 @@ pub struct Config {
     pub update_notify_only: bool,
     /// «Треки 18+» в меню профиля.
     pub allow_explicit: bool,
+    /// Искать подтверждённую Explicit-версию выбранной записи.
+    pub prefer_explicit: bool,
+    /// Предпочитать вариант с пометкой Single, если он найден на Zvuch.
+    pub zvuch_single: bool,
+    pub show_explicit: bool,
+    pub accent: u8,
+    pub blur_strength: u8,
+    pub restore_track: bool,
+    pub normalize_volume: bool,
     /// Добавлять треки в конец плейлиста, а не в начало.
     pub add_to_end: bool,
-    /// Пятно «Моей волны» движется. Выключено: анимация всё время тратит процессор.
+    /// Пятно «Моей волны» откликается на звук.
     pub wave_motion: bool,
+    pub wave_background: String,
+    /// Однократное включение движения при переходе на «Снегирь».
+    pub snegir_motion_initialized: bool,
     /// Сколько секунд треки перетекают друг в друга; ноль — без кроссфейда.
     pub crossfade_secs: u32,
     /// Длина кроссфейда с ползунка, запоминается и при выключенном.
@@ -130,8 +142,17 @@ impl Default for Config {
             check_updates: true,
             update_notify_only: false,
             allow_explicit: true,
+            prefer_explicit: false,
+            zvuch_single: true,
+            show_explicit: true,
+            accent: 0,
+            blur_strength: 2,
+            restore_track: true,
+            normalize_volume: false,
             add_to_end: false,
-            wave_motion: false,
+            wave_motion: true,
+            wave_background: String::new(),
+            snegir_motion_initialized: false,
             crossfade_secs: 0,
             crossfade_len: CROSSFADE_SECS,
             window_pos: None,
@@ -245,6 +266,11 @@ impl Config {
                 c.token = Some(plain.trim().to_string());
             }
             // Открытый токен с диска убираем сразу.
+            c.save();
+        }
+        if !c.snegir_motion_initialized {
+            c.wave_motion = true;
+            c.snegir_motion_initialized = true;
             c.save();
         }
         c
@@ -383,4 +409,18 @@ fn bad_value_resets_only_itself() {
     assert_eq!(c.crossfade_secs, 6);
     assert_eq!(c.volume, Config::default().volume);
     assert_eq!(c.eq_gains, Config::default().eq_gains);
+}
+
+#[cfg(test)]
+#[test]
+fn client_settings_survive_serialization_and_older_files_load() {
+    let c = Config { prefer_explicit: true, show_explicit: false, accent: 2, blur_strength: 0,
+        restore_track: false, normalize_volume: true, ..Config::default() };
+    let saved = serde_json::to_string(&c).unwrap();
+    let restored = Config::parse(&saved).unwrap();
+    assert!(restored.prefer_explicit && restored.normalize_volume);
+    assert!(!restored.show_explicit && !restored.restore_track);
+    assert_eq!((restored.accent, restored.blur_strength), (2, 0));
+    let older = Config::parse("{}").unwrap();
+    assert!(older.show_explicit && older.restore_track);
 }

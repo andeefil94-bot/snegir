@@ -53,6 +53,13 @@ export global App {
     in property <bool> update-failed;
     // «Треки 18+» в меню профиля.
     in property <bool> allow-explicit: true;
+    in property <bool> prefer-explicit;
+    in property <bool> zvuch-single;
+    in property <bool> show-explicit: true;
+    in property <int> client-accent;
+    in property <int> blur-strength: 2;
+    in property <bool> restore-track: true;
+    in property <bool> normalize-volume;
     // Подсказка у значка «!»: текст дисклеймера рядом с курсором.
     in property <string> hint-text: "Возрастное ограничение 18+";
     in-out property <bool> hint-open;
@@ -235,6 +242,8 @@ export global App {
     // Живое пятно — шейдер оригинала (src/vibe.rs): кадр и его место на холсте долями стороны.
     in property <bool> vibe-anim;
     in property <image> vibe-frame;
+    in property <image> wave-background;
+    in property <bool> wave-background-on;
     in property <float> vibe-x;
     in property <float> vibe-y;
     in property <float> vibe-w: 1;
@@ -460,7 +469,7 @@ export global App {
     in property <bool> classic;
     // Рамка окружения вместо своей. Выключено — кнопки окна рисует приложение.
     in property <bool> system-frame;
-    pure callback blurred(image) -> image;
+    pure callback blurred(image, int) -> image;
     // Верх каждого ряда сетки и последним числом низ: `kind`, колонки, ширина карточки, число карточек.
     pure callback grid-rows(string, int, float, int) -> [length];
     // Высота карусели блока: обложка и самая высокая подпись.
